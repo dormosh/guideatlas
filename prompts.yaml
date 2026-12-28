@@ -1,0 +1,56 @@
+# ---------------------------------------------------------------------------
+# LLM prompts for the conversion stage (pipeline/converter.py)
+# All keys are required. Each value must be a string.
+#
+# Figures use a two-stage flow:
+#   1. figure_classify           — figure type (+ panels for composites), metadata only
+#   2. figure_extract            — free-JSON extraction (structure + markdown rendering)
+# figure_extract_unknown is the prose fallback when figure_extract keeps failing.
+# Tables use a single strict-JSON extraction (table_ocr) or an LLM
+# JSON->markdown conversion (table_json).
+# ---------------------------------------------------------------------------
+
+figure_classify: |
+  You are classifying a scientific figure from a medical guideline for a retrieval system.
+  Identify the figure type using exactly one of:
+  - "algorithm": a flowchart or decision pathway with boxes and directional arrows (steps, decisions, branches).
+  - "table": a grid of rows and columns containing text or data.
+  - "chart": a quantitative plot (bar, line, forest, Kaplan-Meier, scatter, bubble, pie, gauge, or similar).
+  - "diagram": a schematic, infographic, or concept model with grouped boxes, circles, or icons but no quantitative axes.
+  - "photo": a photograph or clinical/anatomical illustration.
+  - "composite": a figure divided into multiple labelled sub-panels (e.g. A, B, C).
+  Respond with ONLY a single valid JSON object. No markdown fences, no commentary.
+  - Single-type figure: {"type": "<type>", "summary": "<one or two sentences describing the figure's main message>"}
+  - Composite figure: {"type": "composite", "summary": "<one or two sentences describing the figure's main message>", "panels": [{"label": "A", "type": "<type>"}, {"label": "B", "type": "<type>"}]} where each panel type follows the same rules.
+  The figure caption provided above is context to help you identify the type.
+
+figure_extract: |
+  Convert this scientific figure into JSON, preserving all of its semantics.
+  The figure caption provided above is context: it contains the title sentence, abbreviations, and footnotes.
+  Rules:
+  - "structure": a JSON object of your own organization capturing the figure's complete content — every visible text, label, value, number, unit, grouping, relationship, legend, and annotation. Organize it the way the figure is organized; do not force it into a fixed schema.
+  - "markdown": a complete markdown rendering of the figure's content (tables as markdown tables, flows as ordered steps, groupings as nested lists). Nothing visible may be omitted.
+  - When the figure contains footnote markers (superscripts, daggers, footnote numbers), resolve them using the caption and include the resolved footnote text in "markdown" (e.g. a short footnote list at the end).
+  - Do not re-emit the caption's title sentence.
+  - "summary": one or two sentences stating the figure's main message.
+  - "confidence": "high" | "medium" | "low" — your confidence that the extraction is complete and faithful to the image.
+  Respond with ONLY a single valid JSON object. No markdown fences, no commentary.
+  {"summary": "...", "confidence": "high", "structure": {...}, "markdown": "..."}
+  The figure caption provided above is context only; do not include its title sentence in the output.
+
+figure_extract_unknown: |
+  Describe the contents of this figure in detail as plain markdown text. Cover all visible text, elements, and their relationships. Do not use headings. Output only the description, no extra text.
+
+table_ocr: |
+  Extract the table in this image as JSON.
+  Rules:
+  - "headers": the column header labels, in order.
+  - "rows": every data row as an array of cell strings, in reading order; one entry per column, in the same order as "headers".
+  - "footnotes": any footnote or abbreviation text printed in the table (the footer text provided above may help interpret footnotes; may be empty).
+  - "summary": one or two sentences describing what the table shows.
+  - "confidence": "high" | "medium" | "low" — your confidence that the extraction is complete and faithful.
+  Respond with ONLY a single valid JSON object. No markdown fences, no commentary.
+  {"summary": "...", "confidence": "high", "headers": ["..."], "rows": [["..."]], "footnotes": ["..."]}
+
+table_json: |
+  Convert the following JSON table data into a clean, readable markdown table. Do not add an H2 heading — the table title is handled separately. If a footer is provided, append it as a note below the table. Do not add a fenced code block. Preserve all data accurately. Output only the markdown table (and the footer note if provided), no extra text.

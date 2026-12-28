@@ -1,0 +1,15 @@
+output/
+node_graphs/
+reports/
+__pycache__/
+*.pyc
+.env
+.venv/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.vscode/
+config.local.yaml
+.*/

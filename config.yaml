@@ -1,0 +1,62 @@
+# ---------------------------------------------------------------------------
+# GuideAtlas configuration
+# All keys are required. LLM prompts live in prompts.yaml.
+# For per-machine overrides, create config.local.yaml (gitignored) at the
+# project root with the keys you want to override. config.local.yaml may be
+# partial and is deep-merged over this file.
+# ---------------------------------------------------------------------------
+
+# ---- Scraper stage (guideatlas/scraper/*) ----
+scraper:
+  retries:
+    url_max_retries: 3
+    html_fetch_retries: 3
+  cloudflare:
+    initial_wait: 15
+    challenge_timeout: 30
+    clearance_check_interval: 1
+    reload_wait: 3
+
+# ---- Conversion stage (guideatlas/pipeline/converter.py) ----
+conversion:
+  jpeg_quality: 95
+  llm:  # visual LLM used for figure OCR and graphic-table OCR
+    base_url: http://127.0.0.1:8080/v1
+    model: Qwen3.8-27B-EXP-Vision
+    api_key: llama
+  table_json_llm:  # text LLM used for JSON -> markdown table conversion
+    base_url: http://127.0.0.1:8080/v1
+    model: Qwen3.8-27B-EXP
+    api_key: llama
+  concurrency:
+    table_json: 2
+    table_ocr: 2
+    figure_ocr: 2
+
+# ---- Graph stage (guideatlas/pipeline/graph_builder.py) ----
+graph:
+  # Hard cap on chunk text length; longer paragraphs are split at
+  # sentence boundaries (hard split when no sentence boundary exists).
+  chunk_max_chars: 1200
+
+# ---- Embedding client (guideatlas/pipeline/embedding.py, guideatlas/pipeline/graph_builder.py) ----
+# OpenAI-compatible embedding endpoint (not an LLM)
+embedding:
+  base_url: http://127.0.0.1:8080/v1
+  model: jina-embeddings-v5-text-small
+  api_key: llama
+  concurrency: 10
+  max_retries: 3
+
+# ---- Search (guideatlas/pipeline/guideline_store.py, guideatlas/pipeline/mcp_server.py) ----
+search:
+  # Topic-mode expansion: the top-N section/chunk hits in a search result
+  # gain a navigation menu (section children / chunk parent section).
+  expand_top_n: 5
+  # Max children listed in each expansion menu (total_children reports the rest).
+  expand_child_cap: 5
+
+# ---- MCP server (guideatlas/pipeline/mcp_server.py) ----
+mcp:
+  host: 127.0.0.1
+  port: 8081
